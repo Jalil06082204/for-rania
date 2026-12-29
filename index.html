@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>I love you rania — Starlight Universe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,700;1,700&family=Cormorant+Garamond:ital,wght@1,600;1,700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040510;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, transparent 50%, rgba(2, 3, 10, 0.72) 100%);
+      z-index: 2;
+    }
+
+    .top-controls {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      opacity: 0.78;
+      transition: opacity 0.25s ease;
+    }
+
+    .top-controls:hover {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 12, 24, 0.55);
+      color: #f8fafc;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(28, 30, 52, 0.82);
+      border-color: rgba(244, 114, 182, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn.active {
+      background: rgba(244, 114, 182, 0.24);
+      border-color: rgba(244, 114, 182, 0.65);
+      color: #fbcfe8;
+    }
+
+    @media (max-width: 520px) {
+      .top-controls {
+        top: 12px;
+        right: 12px;
+      }
+      .icon-btn {
+        width: 34px;
+        height: 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Interactive 3D Starlight Heart Garden"></div>
+  <div class="vignette"></div>
+
+  <!-- Pure icon-only controls (zero on-screen UI text) -->
+  <div class="top-controls">
+    <button class="icon-btn" id="btn-replay" aria-label="Replay Cinematic Intro">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-audio" aria-label="Toggle Ambient Music">
+      <svg id="icon-audio-off" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="icon-audio-on" style="display:none" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-palette" aria-label="Switch Garden Palette">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+    </button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Flower Palettes ----------
+      const PALETTE_KEYS = ['rose', 'sakura', 'sunset', 'aurora'];
+      const PALETTES = {
+        rose: [
+          0xff2e7a, 0xff5c97, 0xff85b3, 0xffb3cf,
+          0xe83865, 0xc084fc, 0xa855f7, 0xff758f,
+          0xffd166, 0xfff0f5
+        ],
+        sakura: [
+          0xffc2d4, 0xffb3c6, 0xff8fab, 0xfbcfe8,
+          0xfff1f2, 0xf9a8d4, 0xe9d5ff, 0xfde68a
+        ],
+        sunset: [
+          0xff4d6d, 0xfb7185, 0xf97316, 0xfb923c,
+          0xfacc15, 0xfde047, 0xf43f5e, 0xffedd5
+        ],
+        aurora: [
+          0x38bdf8, 0x818cf8, 0xc084fc, 0xe879f9,
+          0xf472b6, 0x2dd4bf, 0xa5f3fc, 0xfbcfe8
+        ]
+      };
+
+      // ---------- Multilingual Translations of "I love you Rania" ----------
+      const LOVE_TRANSLATIONS = [
+        { text: 'أحبك يا رانيا', font: '700 66px "Amiri", "Geeza Pro", "Tahoma", serif', color: '#ffe4f1', glow: '#f472b6' },
+        { text: "Je t'aime, Rania", font: 'italic 700 64px "Cormorant Garamond", Georgia, serif', color: '#fff5e4', glow: '#f9a8d4' },
+        { text: 'Te amo, Rania', font: 'italic 700 64px "Cormorant Garamond", Georgia, serif', color: '#fef3c7', glow: '#fb7185' },
+        { text: 'Ti amo, Rania', font: 'italic 700 64px "Cormorant Garamond", Georgia, serif', color: '#f3e8ff', glow: '#c084fc' },
+        { text: 'Ich liebe dich, Rania', font: 'italic 700 58px "Cormorant Garamond", Georgia, serif', color: '#e0f2fe', glow: '#818cf8' },
+        { text: 'Seni seviyorum, Rania', font: 'italic 700 58px "Cormorant Garamond", Georgia, serif', color: '#ffe4e6', glow: '#f472b6' },
+        { text: 'Eu te amo, Rania', font: 'italic 700 62px "Cormorant Garamond", Georgia, serif', color: '#fef9c3', glow: '#fb923c' },
+        { text: 'Я люблю тебя, Рания', font: 'italic 700 54px Georgia, serif', color: '#e0e7ff', glow: '#a855f7' },
+        { text: 'Ik hou van je, Rania', font: 'italic 700 58px "Cormorant Garamond", Georgia, serif', color: '#fce7f3', glow: '#ec4899' },
+        { text: 'Jag älskar dig, Rania', font: 'italic 700 58px "Cormorant Garamond", Georgia, serif', color: '#ecfeff', glow: '#38bdf8' },
+        { text: 'Kocham cię, Rania', font: 'italic 700 60px "Cormorant Garamond", Georgia, serif', color: '#fdf2f8', glow: '#e879f9' },
+        { text: 'Te iubesc, Rania', font: 'italic 700 62px "Cormorant Garamond", Georgia, serif', color: '#fff1f2', glow: '#fb7185' },
+        { text: 'Jeg elsker deg, Rania', font: 'italic 700 58px "Cormorant Garamond", Georgia, serif', color: '#f5f3ff', glow: '#c084fc' },
+        { text: 'Aku cinta kamu, Rania', font: 'italic 700 56px "Cormorant Garamond", Georgia, serif', color: '#fef3c7', glow: '#f472b6' },
+        { text: 'Σ\' αγαπώ, Ράνια', font: 'italic 700 58px Georgia, serif', color: '#e0f2fe', glow: '#60a5fa' },
+        { text: '愛してる、ラニア', font: '700 54px "Hiragino Mincho ProN", "Yu Mincho", sans-serif', color: '#fce7f3', glow: '#f472b6' },
+        { text: '사랑해, 라니아', font: '700 54px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', color: '#ede9fe', glow: '#a855f7' },
+        { text: '我爱你，拉尼娅', font: '700 54px "PingFang SC", "Microsoft YaHei", sans-serif', color: '#fef3c7', glow: '#fb7185' }
+      ];
+
+      const state = {
+        flowerCount: 4206,
+        paletteIndex: 0,
+        audioOn: false,
+        autoRotate: true
+      };
+
+      // ---------- Scene & Renderer ----------
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x040510);
+      scene.fog = new THREE.FogExp2(0x040512, 0.011);
+
+      const camera = new THREE.PerspectiveCamera(
+        48,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        260
+      );
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.24;
+      container.appendChild(renderer.domElement);
+
+      // ---------- Lighting ----------
+      scene.add(new THREE.AmbientLight(0xd8b4fe, 0.72));
+      scene.add(new THREE.HemisphereLight(0xffc8dd, 0x14102a, 0.92));
+
+      const keyLight = new THREE.PointLight(0xff8fab, 2.6, 56);
+      keyLight.position.set(0, 12, 5);
+      scene.add(keyLight);
+
+      const rimLight1 = new THREE.PointLight(0xa855f7, 1.9, 48);
+      rimLight1.position.set(-10, 7, -8);
+      scene.add(rimLight1);
+
+      const rimLight2 = new THREE.PointLight(0x38bdf8, 1.4, 46);
+      rimLight2.position.set(10, 6, 8);
+      scene.add(rimLight2);
+
+      // ---------- Procedural Textures ----------
+      function createGlowTexture(innerColor, midColor, outerColor) {
+        const size = 128;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(0.32, midColor);
+        grad.addColorStop(1, outerColor);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createStarFlareTexture() {
+        const size = 128;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const mid = size / 2;
+
+        const halo = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid);
+        halo.addColorStop(0, 'rgba(255,255,255,1)');
+        halo.addColorStop(0.20, 'rgba(255,248,232,0.95)');
+        halo.addColorStop(0.46, 'rgba(249,168,212,0.34)');
+        halo.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.save();
+        ctx.translate(mid, mid);
+        for (let r = 0; r < 2; r++) {
+          const spike = ctx.createLinearGradient(-mid, 0, mid, 0);
+          spike.addColorStop(0, 'rgba(255,255,255,0)');
+          spike.addColorStop(0.40, 'rgba(255,250,240,0.72)');
+          spike.addColorStop(0.5, 'rgba(255,255,255,1)');
+          spike.addColorStop(0.60, 'rgba(255,250,240,0.72)');
+          spike.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = spike;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, mid * 0.94, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.rotate(Math.PI / 2);
+        }
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const sparkleTex = createGlowTexture(
+        'rgba(255,255,255,1)',
+        'rgba(255,205,230,0.65)',
+        'rgba(255,120,180,0)'
+      );
+      const starFlareTex = createStarFlareTexture();
+
+      // Helper to draw a tiny crisp 4-point star on a 2D canvas
+      function drawStar2D(ctx, x, y, radius, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.4, 'rgba(255,244,214,0.85)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radius * 1.45, Math.max(1.1, radius * 0.14), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(1.1, radius * 0.14), radius * 1.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // ---------- Deep Cosmic Starfield ----------
+      function createStarfield() {
+        const count = 2200;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const c = new THREE.Color();
+        for (let i = 0; i < count; i++) {
+          const r = 52 + Math.random() * 90;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = r * Math.cos(phi);
+          positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+          const tint = Math.random();
+          if (tint < 0.35) c.setHex(0xfbcfe8);
+          else if (tint < 0.7) c.setHex(0xe0e7ff);
+          else c.setHex(0xfef3c7);
+          colors[i * 3] = c.r;
+          colors[i * 3 + 1] = c.g;
+          colors[i * 3 + 2] = c.b;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const mat = new THREE.PointsMaterial({
+          size: 0.52,
+          map: starFlareTex,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        return new THREE.Points(geo, mat);
+      }
+
+      const starfield = createStarfield();
+      scene.add(starfield);
+
+      // ---------- Ground Heart Aura ----------
+      const groundGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(25, 25),
+        new THREE.MeshBasicMaterial({
+          map: createGlowTexture(
+            'rgba(236, 72, 153, 0.35)',
+            'rgba(147, 51, 234, 0.16)',
+            'rgba(4, 5, 16, 0)'
+          ),
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      groundGlow.rotation.x = -Math.PI / 2;
+      groundGlow.position.y = -0.15;
+      scene.add(groundGlow);
+
+      // ---------- 3D Flower Blossom Geometry ----------
+      function createFlowerBlossomGeometry() {
+        const positions = [];
+        const normals = [];
+        const petalCount = 5;
+        for (let p = 0; p < petalCount; p++) {
+          const a = (p / petalCount) * Math.PI * 2;
+          const aL = a - 0.44;
+          const aR = a + 0.44;
+          const base = [0, 0.02, 0];
+          const midL = [Math.cos(aL) * 0.11, 0.16, Math.sin(aL) * 0.11];
+          const midR = [Math.cos(aR) * 0.11, 0.16, Math.sin(aR) * 0.11];
+          const tip = [Math.cos(a) * 0.17, 0.24, Math.sin(a) * 0.17];
+          positions.push(...base, ...midL, ...midR);
+          positions.push(...midL, ...tip, ...midR);
+          const nx = Math.cos(a) * 0.45;
+          const ny = 0.85;
+          const nz = Math.sin(a) * 0.45;
+          for (let k = 0; k < 6; k++) normals.push(nx, ny, nz);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        return geo;
+      }
+
+      // ---------- HeartGarden (4206 Flowers) ----------
+      class HeartGarden {
+        constructor({ flowers = 4206 } = {}) {
+          this.count = flowers;
+          this.group = new THREE.Group();
+          this.flowerData = [];
+          this.dummy = new THREE.Object3D();
+          this.tempColor = new THREE.Color();
+          this.bloomDone = false;
+
+          this._build();
+          scene.add(this.group);
+        }
+
+        _sampleHeartPoint(index) {
+          const t = Math.random() * Math.PI * 2;
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+
+          let r;
+          if (index < this.count * 0.26) {
+            r = 0.90 + Math.random() * 0.13;
+          } else {
+            r = Math.pow(Math.random(), 0.56) * 0.94;
+          }
+
+          const scale = 0.39;
+          const jitter = 0.15;
+          const x = hx * r * scale + (Math.random() - 0.5) * jitter;
+          const z = (hy * r * scale + 0.7) + (Math.random() - 0.5) * jitter;
+
+          const distFromEdge = Math.max(0, 1 - r);
+          const mound = Math.sin(distFromEdge * Math.PI * 0.65) * 0.40;
+          const wave = Math.sin(x * 0.8) * Math.cos(z * 0.8) * 0.12;
+          const y = mound + wave + Math.random() * 0.16;
+
+          return { x, y, z, r };
+        }
+
+        _build() {
+          const stemGeo = new THREE.CylinderGeometry(0.012, 0.018, 0.5, 4);
+          stemGeo.translate(0, 0.25, 0);
+          const stemMat = new THREE.MeshLambertMaterial({ color: 0x1e4d3a });
+          this.stemMesh = new THREE.InstancedMesh(stemGeo, stemMat, this.count);
+
+          const blossomGeo = createFlowerBlossomGeometry();
+          const blossomMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.30,
+            metalness: 0.08,
+            emissive: 0x3b0d2c,
+            emissiveIntensity: 0.6,
+            side: THREE.DoubleSide
+          });
+          this.blossomMesh = new THREE.InstancedMesh(blossomGeo, blossomMat, this.count);
+
+          const twinklePositions = new Float32Array(this.count * 3);
+          const twinkleColors = new Float32Array(this.count * 3);
+          const twinklePhases = new Float32Array(this.count);
+          const twinkleRadii = new Float32Array(this.count);
+
+          const paletteHex = PALETTES[PALETTE_KEYS[state.paletteIndex]];
+
+          for (let i = 0; i < this.count; i++) {
+            const pt = this._sampleHeartPoint(i);
+            const stemH = 0.42 + Math.random() * 0.62;
+            const flowerScale = 0.80 + Math.random() * 0.92;
+            const rotY = Math.random() * Math.PI * 2;
+            const tiltX = (Math.random() - 0.5) * 0.26;
+            const tiltZ = (Math.random() - 0.5) * 0.26;
+            const phase = Math.random() * Math.PI * 2;
+            const colorIdx = Math.floor(Math.random() * paletteHex.length);
+
+            this.flowerData.push({
+              x: pt.x, y: pt.y, z: pt.z, r: pt.r,
+              stemH, flowerScale, rotY, tiltX, tiltZ, phase, colorIdx
+            });
+
+            this.tempColor.setHex(paletteHex[colorIdx]);
+            this.blossomMesh.setColorAt(i, this.tempColor);
+
+            twinklePositions[i * 3] = pt.x;
+            twinklePositions[i * 3 + 1] = pt.y + stemH * 0.46 + 0.14 * flowerScale;
+            twinklePositions[i * 3 + 2] = pt.z;
+
+            twinkleColors[i * 3] = Math.min(1, this.tempColor.r + 0.35);
+            twinkleColors[i * 3 + 1] = Math.min(1, this.tempColor.g + 0.35);
+            twinkleColors[i * 3 + 2] = Math.min(1, this.tempColor.b + 0.35);
+            twinklePhases[i] = phase;
+            twinkleRadii[i] = pt.r;
+          }
+
+          this.blossomMesh.instanceColor.needsUpdate = true;
+          this.group.add(this.stemMesh);
+          this.group.add(this.blossomMesh);
+
+          const twinkleGeo = new THREE.BufferGeometry();
+          twinkleGeo.setAttribute('position', new THREE.BufferAttribute(twinklePositions, 3));
+          twinkleGeo.setAttribute('color', new THREE.BufferAttribute(twinkleColors, 3));
+          twinkleGeo.setAttribute('aPhase', new THREE.BufferAttribute(twinklePhases, 1));
+          twinkleGeo.setAttribute('aRadius', new THREE.BufferAttribute(twinkleRadii, 1));
+
+          this.twinkleUniforms = {
+            uTime: { value: 0 },
+            uBloom: { value: 1.0 },
+            uTexture: { value: sparkleTex },
+            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+          };
+
+          const twinkleMat = new THREE.ShaderMaterial({
+            uniforms: this.twinkleUniforms,
+            vertexShader: `
+              attribute float aPhase;
+              attribute float aRadius;
+              varying vec3 vColor;
+              varying float vAlpha;
+              uniform float uTime;
+              uniform float uBloom;
+              uniform float uPixelRatio;
+              void main() {
+                vColor = color;
+                float reveal = mix(0.35, 1.0, smoothstep(aRadius * 0.65, aRadius * 0.65 + 0.35, uBloom));
+                float pulse = 0.5 + 0.5 * sin(uTime * 2.6 + aPhase * 6.2831);
+                float spark = pow(pulse, 3.0);
+                vAlpha = (0.22 + 0.78 * spark) * reveal;
+                vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                gl_PointSize = (16.0 + 26.0 * spark) * reveal * uPixelRatio / max(1.0, -mvPosition.z);
+                gl_Position = projectionMatrix * mvPosition;
+              }
+            `,
+            fragmentShader: `
+              uniform sampler2D uTexture;
+              varying vec3 vColor;
+              varying float vAlpha;
+              void main() {
+                vec4 tex = texture2D(uTexture, gl_PointCoord);
+                gl_FragColor = vec4(vColor, tex.a * vAlpha);
+              }
+            `,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            vertexColors: true
+          });
+
+          this.twinklePoints = new THREE.Points(twinkleGeo, twinkleMat);
+          this.group.add(this.twinklePoints);
+          this.applyBloom(1.3);
+        }
+
+        applyBloom(progress) {
+          this.twinkleUniforms.uBloom.value = progress;
+          for (let i = 0; i < this.count; i++) {
+            const d = this.flowerData[i];
+            const localP = Math.max(0, Math.min(1, (progress - d.r * 0.62) / 0.38));
+            const ease = 0.30 + 0.70 * (1 - Math.pow(1 - localP, 3));
+
+            this.dummy.position.set(d.x, d.y - 0.05, d.z);
+            this.dummy.rotation.set(d.tiltX * 0.5, d.rotY, d.tiltZ * 0.5);
+            this.dummy.scale.set(ease, d.stemH * ease, ease);
+            this.dummy.updateMatrix();
+            this.stemMesh.setMatrixAt(i, this.dummy.matrix);
+
+            this.dummy.position.set(d.x, d.y + d.stemH * 0.46 * ease, d.z);
+            this.dummy.rotation.set(d.tiltX, d.rotY, d.tiltZ);
+            this.dummy.scale.setScalar(d.flowerScale * ease);
+            this.dummy.updateMatrix();
+            this.blossomMesh.setMatrixAt(i, this.dummy.matrix);
+          }
+          this.stemMesh.instanceMatrix.needsUpdate = true;
+          this.blossomMesh.instanceMatrix.needsUpdate = true;
+        }
+
+        setPalette(paletteName) {
+          const paletteHex = PALETTES[paletteName] || PALETTES.rose;
+          const colorsAttr = this.twinklePoints.geometry.attributes.color;
+          for (let i = 0; i < this.count; i++) {
+            const d = this.flowerData[i];
+            const hex = paletteHex[d.colorIdx % paletteHex.length];
+            this.tempColor.setHex(hex);
+            this.blossomMesh.setColorAt(i, this.tempColor);
+            colorsAttr.setXYZ(
+              i,
+              Math.min(1, this.tempColor.r + 0.35),
+              Math.min(1, this.tempColor.g + 0.35),
+              Math.min(1, this.tempColor.b + 0.35)
+            );
+          }
+          this.blossomMesh.instanceColor.needsUpdate = true;
+          colorsAttr.needsUpdate = true;
+        }
+
+        update(elapsed, introElapsed) {
+          this.twinkleUniforms.uTime.value = elapsed;
+          if (introElapsed < 2.2) {
+            this.bloomDone = false;
+            this.applyBloom(Math.min(1.25, introElapsed / 1.8));
+          } else if (!this.bloomDone) {
+            this.applyBloom(1.3);
+            this.bloomDone = true;
+          }
+          this.group.rotation.y = Math.sin(elapsed * 0.12) * 0.025;
+        }
+      }
+
+      const garden = new HeartGarden({ flowers: state.flowerCount });
+
+      // ---------- Crystal-Clear Starlight Centerpiece: "I love you rania" ----------
+      class HeroStarTitle {
+        constructor(text) {
+          this.text = text;
+          this.group = new THREE.Group();
+          this.group.position.set(0, 5.2, -1.6);
+          scene.add(this.group);
+          this.sprite = null;
+          this.sparkles = null;
+          this.sparkleUniforms = {
+            uTime: { value: 0 },
+            uAlpha: { value: 1 },
+            uTexture: { value: starFlareTex },
+            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+          };
+          this._build();
+        }
+
+        _build() {
+          const canvas = document.createElement('canvas');
+          canvas.width = 2048;
+          canvas.height = 460;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'italic 700 205px "Cormorant Garamond", Georgia, "Times New Roman", serif';
+
+          // Crisp, glare-free elegant lettering with subtle soft edge
+          ctx.save();
+          ctx.shadowColor = 'rgba(244, 114, 182, 0.55)';
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(this.text, canvas.width / 2, canvas.height / 2);
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(this.text, canvas.width / 2, canvas.height / 2);
+          ctx.restore();
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.needsUpdate = true;
+
+          const mat = new THREE.SpriteMaterial({
+            map: tex,
+            transparent: true,
+            opacity: 1,
+            depthWrite: false,
+            fog: false
+          });
+
+          if (this.sprite) {
+            this.group.remove(this.sprite);
+            this.sprite.material.map.dispose();
+            this.sprite.material.dispose();
+          }
+
+          this.sprite = new THREE.Sprite(mat);
+          this.sprite.scale.set(13.8, 3.1, 1);
+          this.group.add(this.sprite);
+
+
+        }
+
+        rebuild() {
+          this._build();
+        }
+
+        update(elapsed, introElapsed) {
+          this.sparkleUniforms.uTime.value = elapsed;
+          // Smooth cinematic fade + gentle scale-in during opening
+          const reveal = Math.max(0, Math.min(1, (introElapsed - 0.55) / 1.65));
+          const ease = 1 - Math.pow(1 - reveal, 3);
+          const pulse = 1 + Math.sin(elapsed * 1.4) * 0.018;
+
+          if (this.sprite) {
+            this.sprite.material.opacity = 0.55 + 0.45 * ease;
+            const sc = (0.78 + 0.22 * ease) * pulse;
+            this.sprite.scale.set(13.8 * sc, 3.1 * sc, 1);
+          }
+          this.sparkleUniforms.uAlpha.value = ease;
+          this.group.position.y = 5.25 + Math.sin(elapsed * 0.9) * 0.14;
+        }
+      }
+
+      const heroTitle = new HeroStarTitle('I love you rania');
+
+      // ---------- Universe Filled with Clear Multilingual Translations ----------
+      class CosmicTranslations {
+        constructor() {
+          this.group = new THREE.Group();
+          scene.add(this.group);
+          this.items = [];
+          this._build();
+        }
+
+        _makeTextTexture(entry) {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1024;
+          canvas.height = 192;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = entry.font;
+
+          ctx.shadowColor = entry.glow;
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = entry.color;
+          ctx.fillText(entry.text, canvas.width / 2, canvas.height / 2);
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(entry.text, canvas.width / 2, canvas.height / 2);
+
+          // Tiny star accents flanking the phrase
+          drawStar2D(ctx, 90, canvas.height / 2, 10, 0.7);
+          drawStar2D(ctx, canvas.width - 90, canvas.height / 2, 10, 0.7);
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.needsUpdate = true;
+          return tex;
+        }
+
+        _build() {
+          // Clear previous if rebuilding after fonts load
+          for (let i = 0; i < this.items.length; i++) {
+            this.group.remove(this.items[i].sprite);
+            this.items[i].sprite.material.dispose();
+          }
+          this.items = [];
+
+          // Create one shared high-res texture per language
+          const textures = LOVE_TRANSLATIONS.map((entry) => this._makeTextTexture(entry));
+
+          // Distribute 44 crisp multilingual sprites across the ENTIRE 360° cosmos!
+          // Layer 1: 12 clearly visible in the front/side sky frame around the garden & hero title
+          // Layer 2: 32 filling the full 360° cosmic sphere (left, right, behind, overhead, deep sky)
+          const totalSprites = 44;
+          for (let i = 0; i < totalSprites; i++) {
+            const tex = textures[i % textures.length];
+            const mat = new THREE.SpriteMaterial({
+              map: tex,
+              transparent: true,
+              opacity: 0.95,
+              depthWrite: false,
+              fog: false
+            });
+            const sprite = new THREE.Sprite(mat);
+
+            let x, y, z, baseScale, delay;
+
+            if (i < 12) {
+              // Curated front-hemisphere constellation ring so many languages are immediately crisp & visible!
+              const side = i % 2 === 0 ? -1 : 1;
+              const tier = Math.floor(i / 2); // 0..5
+              const spreadX = (6.8 + (tier % 3) * 4.4) * side;
+              const spreadY = 1.6 + tier * 2.1 + (Math.random() - 0.5) * 0.7;
+              const spreadZ = -6.5 - (tier % 3) * 5.2 + (Math.random() - 0.5) * 1.5;
+              x = spreadX;
+              y = spreadY;
+              z = spreadZ;
+              baseScale = 6.2 + Math.random() * 1.8;
+              delay = 0.7 + i * 0.14;
+            } else {
+              // Full 360-degree cosmic dome filling the universe in every direction
+              const idx = i - 12;
+              const goldenAngle = idx * 2.39996323;
+              const radius = 17 + (idx % 4) * 6.5 + Math.random() * 3.0;
+              const elev = -0.15 + ((idx % 7) / 6) * 0.95; // from horizon up to zenith
+              x = Math.cos(goldenAngle) * radius * Math.cos(elev);
+              y = 2.0 + Math.sin(elev) * radius * 0.72;
+              z = Math.sin(goldenAngle) * radius * Math.cos(elev);
+              baseScale = 6.6 + Math.random() * 3.2;
+              delay = 1.2 + (idx / 32) * 2.4;
+            }
+
+            sprite.position.set(x, y, z);
+            sprite.scale.set(baseScale, baseScale * (192 / 1024), 1);
+            this.group.add(sprite);
+
+            this.items.push({
+              sprite,
+              baseX: x,
+              baseY: y,
+              baseZ: z,
+              baseScale,
+              delay,
+              phase: Math.random() * Math.PI * 2,
+              driftSpeed: 0.35 + Math.random() * 0.45
+            });
+          }
+        }
+
+        rebuild() {
+          this._build();
+        }
+
+        update(elapsed, introElapsed) {
+          for (let i = 0; i < this.items.length; i++) {
+            const it = this.items[i];
+            const reveal = Math.max(0, Math.min(1, (introElapsed - it.delay) / 1.4));
+            const ease = 1 - Math.pow(1 - reveal, 2.5);
+            const shimmer = 0.72 + 0.28 * Math.sin(elapsed * 1.4 + it.phase);
+
+            it.sprite.material.opacity = (0.45 + 0.55 * ease) * (0.82 + 0.18 * Math.sin(elapsed * 1.4 + it.phase));
+            it.sprite.position.y = it.baseY + Math.sin(elapsed * it.driftSpeed + it.phase) * 0.35;
+            it.sprite.position.x = it.baseX + Math.cos(elapsed * it.driftSpeed * 0.7 + it.phase) * 0.25;
+          }
+        }
+      }
+
+      const cosmicTranslations = new CosmicTranslations();
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          heroTitle.rebuild();
+          cosmicTranslations.rebuild();
+        });
+      }
+
+      // ---------- Shooting Star Intro Spark ----------
+      class ShootingStar {
+        constructor() {
+          this.trailCount = 48;
+          const positions = new Float32Array(this.trailCount * 3);
+          const sizes = new Float32Array(this.trailCount);
+          const alphas = new Float32Array(this.trailCount);
+
+          for (let i = 0; i < this.trailCount; i++) {
+            const frac = 1 - i / this.trailCount;
+            sizes[i] = 4 + frac * 36;
+            alphas[i] = Math.pow(frac, 2.2);
+          }
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+          geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+
+          this.uniforms = {
+            uTexture: { value: starFlareTex },
+            uOpacity: { value: 0 },
+            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+          };
+
+          const mat = new THREE.ShaderMaterial({
+            uniforms: this.uniforms,
+            vertexShader: `
+              attribute float aSize;
+              attribute float aAlpha;
+              uniform float uPixelRatio;
+              varying float vAlpha;
+              void main() {
+                vAlpha = aAlpha;
+                vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                gl_PointSize = aSize * uPixelRatio * (14.0 / max(2.0, -mvPosition.z));
+                gl_Position = projectionMatrix * mvPosition;
+              }
+            `,
+            fragmentShader: `
+              uniform sampler2D uTexture;
+              uniform float uOpacity;
+              varying float vAlpha;
+              void main() {
+                vec4 tex = texture2D(uTexture, gl_PointCoord);
+                vec3 col = mix(vec3(1.0, 0.72, 0.90), vec3(1.0, 0.98, 0.92), vAlpha);
+                gl_FragColor = vec4(col, tex.a * vAlpha * uOpacity);
+              }
+            `,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+
+          this.points = new THREE.Points(geo, mat);
+          scene.add(this.points);
+        }
+
+        _sampleArc(t) {
+          const x = -14 + t * 28;
+          const y = 13.5 - Math.pow(t - 0.35, 2) * 15;
+          const z = -9 + Math.sin(t * Math.PI) * 8;
+          return { x, y, z };
+        }
+
+        update(introElapsed) {
+          const duration = 2.0;
+          if (introElapsed > duration + 0.4) {
+            this.uniforms.uOpacity.value = 0;
+            return;
+          }
+          const tHead = Math.min(1.0, introElapsed / duration);
+          const fade = introElapsed < duration * 0.8
+            ? Math.min(1, introElapsed / 0.22)
+            : Math.max(0, 1 - (introElapsed - duration * 0.8) / 0.6);
+          this.uniforms.uOpacity.value = fade;
+
+          const posAttr = this.points.geometry.attributes.position;
+          for (let i = 0; i < this.trailCount; i++) {
+            const t = Math.max(0, tHead - i * 0.009);
+            const pt = this._sampleArc(t);
+            posAttr.setXYZ(i, pt.x, pt.y, pt.z);
+          }
+          posAttr.needsUpdate = true;
+        }
+      }
+
+      const shootingStar = new ShootingStar();
+
+      // ---------- Floating Fireflies ----------
+      function createFireflies() {
+        const count = 190;
+        const pos = new Float32Array(count * 3);
+        const basePos = [];
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const rad = Math.random() * 8.5;
+          const x = Math.cos(angle) * rad;
+          const y = 0.4 + Math.random() * 5.8;
+          const z = Math.sin(angle) * rad;
+          pos[i * 3] = x;
+          pos[i * 3 + 1] = y;
+          pos[i * 3 + 2] = z;
+          basePos.push({ x, y, z, phase: Math.random() * Math.PI * 2, speed: 0.4 + Math.random() * 0.7 });
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({
+          size: 0.34,
+          map: sparkleTex,
+          color: 0xffd6e8,
+          transparent: true,
+          opacity: 0.82,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        return { points, basePos };
+      }
+
+      const fireflies = createFireflies();
+
+      // ---------- 3D Flapping Butterflies 🦋 ----------
+      function createButterflyWingTexture(color1, color2) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+
+        const grad = ctx.createRadialGradient(18, 64, 6, 68, 64, 64);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.35, color1);
+        grad.addColorStop(0.85, color2);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(4, 62);
+        ctx.bezierCurveTo(22, 8, 108, 4, 118, 44);
+        ctx.bezierCurveTo(116, 70, 56, 74, 4, 64);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(4, 66);
+        ctx.bezierCurveTo(46, 70, 102, 86, 84, 114);
+        ctx.bezierCurveTo(58, 124, 18, 102, 4, 68);
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const butterflyGroup = new THREE.Group();
+      scene.add(butterflyGroup);
+      const butterflies = [];
+
+      function createButterflies(count) {
+        const wingPairs = [
+          ['#67e8f9', '#818cf8'],
+          ['#f9a8d4', '#c084fc'],
+          ['#fde68a', '#fb7185'],
+          ['#a5f3fc', '#f472b6']
+        ];
+        const textures = wingPairs.map(([a, b]) => createButterflyWingTexture(a, b));
+
+        const rightWingGeo = new THREE.PlaneGeometry(0.42, 0.42);
+        rightWingGeo.translate(0.21, 0, 0);
+
+        const leftWingGeo = new THREE.PlaneGeometry(0.42, 0.42);
+        leftWingGeo.scale(-1, 1, 1);
+        leftWingGeo.translate(-0.21, 0, 0);
+
+        for (let i = 0; i < count; i++) {
+          const tex = textures[i % textures.length];
+          const mat = new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            opacity: 0.92,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+
+          const holder = new THREE.Group();
+          const leftWing = new THREE.Mesh(leftWingGeo, mat);
+          const rightWing = new THREE.Mesh(rightWingGeo, mat);
+          leftWing.rotation.x = -Math.PI / 2;
+          rightWing.rotation.x = -Math.PI / 2;
+
+          holder.add(leftWing);
+          holder.add(rightWing);
+          holder.scale.setScalar(0.62 + Math.random() * 0.65);
+
+          butterflyGroup.add(holder);
+          butterflies.push({
+            holder,
+            leftWing,
+            rightWing,
+            orbitR: 1.5 + Math.random() * 5.2,
+            orbitSpeed: (0.22 + Math.random() * 0.34) * (Math.random() < 0.5 ? 1 : -1),
+            baseY: 1.0 + Math.random() * 3.0,
+            bobAmp: 0.28 + Math.random() * 0.45,
+            phase: Math.random() * Math.PI * 2,
+            flapSpeed: 9 + Math.random() * 5
+          });
+        }
+      }
+
+      createButterflies(28);
+
+      // ---------- Responsive Hero Framing & Professional Cinematic Camera ----------
+      function getResponsiveHeroZ() {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        if (aspect < 0.85) return 24.5;
+        if (aspect < 1.2) return 19.0;
+        return 15.6;
+      }
+
+      const camCtrl = {
+        target: new THREE.Vector3(0, 2.35, -0.3),
+        radius: 17.0,
+        theta: 0,
+        phi: 1.18,
+        targetRadius: 17.0,
+        targetTheta: 0,
+        targetPhi: 1.18,
+        isIntro: true,
+        introStart: performance.now() / 1000,
+        introDuration: 5.0,
+        isDragging: false,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0
+      };
+
+      function startCinematicIntro() {
+        camCtrl.introStart = performance.now() / 1000;
+        camCtrl.isIntro = true;
+        garden.bloomDone = false;
+      }
+
+      function syncSphericalFromCamera() {
+        const offset = camera.position.clone().sub(camCtrl.target);
+        const sph = new THREE.Spherical().setFromVector3(offset);
+        camCtrl.radius = camCtrl.targetRadius = sph.radius;
+        camCtrl.theta = camCtrl.targetTheta = sph.theta;
+        camCtrl.phi = camCtrl.targetPhi = sph.phi;
+      }
+
+      function updateCamera(nowSec, dt) {
+        if (camCtrl.isIntro) {
+          const t = Math.min(1, (nowSec - camCtrl.introStart) / camCtrl.introDuration);
+          const ease = 1 - Math.pow(1 - t, 3.2);
+
+          const endZ = getResponsiveHeroZ();
+          const startY = 23.0;
+          const endY = 7.4;
+          const startR = endZ + 5.5;
+          const endR = endZ;
+          const angle = -Math.PI * 2 * (1 - ease);
+
+          const horizR = startR + (endR - startR) * ease;
+          const height = startY + (endY - startY) * ease;
+
+          camera.position.set(
+            Math.sin(angle) * horizR,
+            height,
+            Math.cos(angle) * horizR
+          );
+
+          const lookY = 0.6 + (camCtrl.target.y - 0.6) * Math.pow(ease, 1.3);
+          camera.lookAt(0, lookY, camCtrl.target.z * ease);
+
+          if (t >= 1) {
+            camCtrl.isIntro = false;
+            syncSphericalFromCamera();
+          }
+          return;
+        }
+
+        // Gentle continuous 360° slow orbit so the user glides through the entire multilingual universe!
+        if (state.autoRotate && !camCtrl.isDragging) {
+          camCtrl.targetTheta += dt * 0.11;
+        }
+
+        const damp = Math.min(1, dt * 6.0);
+        camCtrl.radius += (camCtrl.targetRadius - camCtrl.radius) * damp;
+        camCtrl.theta += (camCtrl.targetTheta - camCtrl.theta) * damp;
+        camCtrl.phi += (camCtrl.targetPhi - camCtrl.phi) * damp;
+
+        const sph = new THREE.Spherical(camCtrl.radius, camCtrl.phi, camCtrl.theta);
+        camera.position.setFromSpherical(sph).add(camCtrl.target);
+        camera.lookAt(camCtrl.target);
+      }
+
+      // Pointer & Touch Orbit
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', (e) => {
+        if (camCtrl.isIntro) {
+          camCtrl.isIntro = false;
+          syncSphericalFromCamera();
+        }
+        state.autoRotate = false;
+        camCtrl.isDragging = true;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        domEl.setPointerCapture(e.pointerId);
+      });
+
+      domEl.addEventListener('pointermove', (e) => {
+        if (!camCtrl.isDragging) return;
+        const dx = e.clientX - camCtrl.lastX;
+        const dy = e.clientY - camCtrl.lastY;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        camCtrl.targetTheta -= dx * 0.0065;
+        camCtrl.targetPhi = Math.max(0.22, Math.min(1.50, camCtrl.targetPhi - dy * 0.0055));
+      });
+
+      function endDrag() {
+        camCtrl.isDragging = false;
+      }
+      domEl.addEventListener('pointerup', endDrag);
+      domEl.addEventListener('pointercancel', endDrag);
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (camCtrl.isIntro) return;
+        camCtrl.targetRadius = Math.max(6.5, Math.min(36, camCtrl.targetRadius + e.deltaY * 0.012));
+      }, { passive: false });
+
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          camCtrl.pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && camCtrl.pinchDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const delta = camCtrl.pinchDist - dist;
+          camCtrl.pinchDist = dist;
+          camCtrl.targetRadius = Math.max(6.5, Math.min(36, camCtrl.targetRadius + delta * 0.03));
+        }
+      }, { passive: true });
+
+      // ---------- Ambient Web Audio Melody ----------
+      let audioCtx = null;
+      let audioTimer = null;
+
+      function startAmbientAudio() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const chords = [
+          [220.00, 261.63, 329.63, 392.00, 493.88],
+          [174.61, 220.00, 261.63, 329.63, 392.00],
+          [196.00, 246.94, 293.66, 392.00, 440.00],
+          [164.81, 196.00, 246.94, 329.63, 392.00]
+        ];
+        let step = 0;
+
+        function playNote() {
+          if (!state.audioOn || !audioCtx) return;
+          const chord = chords[Math.floor(step / 5) % chords.length];
+          const freq = chord[step % chord.length];
+          const now = audioCtx.currentTime;
+
+          const osc = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1100, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.065, now + 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+
+          osc.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now);
+          osc2.start(now);
+          osc.stop(now + 2.7);
+          osc2.stop(now + 2.7);
+          step++;
+        }
+
+        playNote();
+        if (audioTimer) clearInterval(audioTimer);
+        audioTimer = setInterval(playNote, 680);
+      }
+
+      function stopAmbientAudio() {
+        if (audioTimer) {
+          clearInterval(audioTimer);
+          audioTimer = null;
+        }
+      }
+
+      // ---------- Controls ----------
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        state.autoRotate = true;
+        startCinematicIntro();
+      });
+
+      const btnAudio = document.getElementById('btn-audio');
+      const iconAudioOff = document.getElementById('icon-audio-off');
+      const iconAudioOn = document.getElementById('icon-audio-on');
+      btnAudio.addEventListener('click', () => {
+        state.audioOn = !state.audioOn;
+        btnAudio.classList.toggle('active', state.audioOn);
+        iconAudioOff.style.display = state.audioOn ? 'none' : 'block';
+        iconAudioOn.style.display = state.audioOn ? 'block' : 'none';
+        if (state.audioOn) startAmbientAudio();
+        else stopAmbientAudio();
+      });
+
+      document.getElementById('btn-palette').addEventListener('click', () => {
+        state.paletteIndex = (state.paletteIndex + 1) % PALETTE_KEYS.length;
+        garden.setPalette(PALETTE_KEYS[state.paletteIndex]);
+      });
+
+      // ---------- Resize ----------
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        const pr = Math.min(window.devicePixelRatio || 1, 2);
+        garden.twinkleUniforms.uPixelRatio.value = pr;
+        heroTitle.sparkleUniforms.uPixelRatio.value = pr;
+        shootingStar.uniforms.uPixelRatio.value = pr;
+      });
+
+      // ---------- Main Loop ----------
+      let prevTime = performance.now() / 1000;
+      const startTime = prevTime;
+      startCinematicIntro();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now() / 1000;
+        const dt = Math.min(0.05, now - prevTime);
+        prevTime = now;
+        const elapsed = now - startTime;
+        const introElapsed = now - camCtrl.introStart;
+
+        updateCamera(now, dt);
+        garden.update(elapsed, introElapsed);
+        heroTitle.update(elapsed, introElapsed);
+        cosmicTranslations.update(elapsed, introElapsed);
+        shootingStar.update(introElapsed);
+
+        starfield.rotation.y = elapsed * 0.01;
+
+        const fPos = fireflies.points.geometry.attributes.position;
+        for (let i = 0; i < fireflies.basePos.length; i++) {
+          const b = fireflies.basePos[i];
+          fPos.setXYZ(
+            i,
+            b.x + Math.sin(elapsed * b.speed + b.phase) * 0.45,
+            b.y + Math.sin(elapsed * b.speed * 0.8 + b.phase) * 0.35,
+            b.z + Math.cos(elapsed * b.speed + b.phase) * 0.45
+          );
+        }
+        fPos.needsUpdate = true;
+
+        for (let i = 0; i < butterflies.length; i++) {
+          const bf = butterflies[i];
+          const ang = elapsed * bf.orbitSpeed + bf.phase;
+          const nx = Math.cos(ang) * bf.orbitR + Math.sin(ang * 2) * 0.55;
+          const nz = Math.sin(ang) * bf.orbitR * 0.9;
+          const ny = bf.baseY + Math.sin(elapsed * 1.6 + bf.phase) * bf.bobAmp;
+
+          const prevX = bf.holder.position.x;
+          const prevZ = bf.holder.position.z;
+          bf.holder.position.set(nx, ny, nz);
+          bf.holder.rotation.y = Math.atan2(nx - prevX, nz - prevZ);
+
+          const flap = Math.sin(elapsed * bf.flapSpeed + bf.phase) * 0.95;
+          bf.leftWing.rotation.z = -flap;
+          bf.rightWing.rotation.z = flap;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
